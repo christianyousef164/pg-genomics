@@ -1,0 +1,64 @@
+-- Professor's required long-DNA benchmark. Record actual timings.
+\set ON_ERROR_STOP on
+\timing on
+Timing is on.
+CREATE TEMP TABLE long_dna(seq dna);
+CREATE TABLE
+Time: 1.322 ms
+INSERT INTO long_dna
+SELECT dna('1:1-5000000'::genomic_region, repeat('ACGT', 1250000));
+INSERT 0 1
+Time: 26.611 ms
+\echo 'metadata-only length'
+metadata-only length
+EXPLAIN (ANALYZE, BUFFERS)
+SELECT length(seq) FROM long_dna;
+                                              QUERY PLAN                                              
+------------------------------------------------------------------------------------------------------
+ Seq Scan on long_dna  (cost=0.00..27.00 rows=1360 width=4) (actual time=0.010..0.010 rows=1 loops=1)
+   Buffers: local hit=4
+ Planning:
+   Buffers: shared hit=8
+ Planning Time: 0.059 ms
+ Execution Time: 0.031 ms
+(6 rows)
+
+Time: 0.302 ms
+\echo 'ten-base substring'
+ten-base substring
+EXPLAIN (ANALYZE, BUFFERS)
+SELECT substr(seq, '1:100-109'::genomic_region) FROM long_dna;
+                                              QUERY PLAN                                               
+-------------------------------------------------------------------------------------------------------
+ Seq Scan on long_dna  (cost=0.00..27.00 rows=1360 width=32) (actual time=0.007..0.007 rows=1 loops=1)
+   Buffers: local hit=7
+ Planning Time: 0.009 ms
+ Execution Time: 0.015 ms
+(4 rows)
+
+Time: 0.138 ms
+\echo 'full decoding (comparison)'
+full decoding (comparison)
+EXPLAIN (ANALYZE, BUFFERS)
+SELECT length(seq::text) FROM long_dna;
+                                               QUERY PLAN                                               
+--------------------------------------------------------------------------------------------------------
+ Seq Scan on long_dna  (cost=0.00..33.80 rows=1360 width=4) (actual time=25.616..26.143 rows=1 loops=1)
+   Buffers: local hit=240
+ Planning:
+   Buffers: shared hit=6
+ Planning Time: 0.022 ms
+ Execution Time: 26.161 ms
+(6 rows)
+
+Time: 26.433 ms
+\echo 'Correctness check, expected length 5 million and 10-base output'
+Correctness check, expected length 5 million and 10-base output
+SELECT length(seq), substr(seq, '1:100-109'::genomic_region)
+FROM long_dna;
+ length  |        substr        
+---------+----------------------
+ 5000000 | 1:100-109 TACGTACGTA
+(1 row)
+
+Time: 0.226 ms

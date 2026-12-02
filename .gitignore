@@ -1,0 +1,16 @@
+*.o
+*.so
+*.bc
+*.a
+*.zip
+*.backup
+*.bak
+.vscode/
+.idea/
+.env
+.env.*
+__pycache__/
+*Zone.Identifier
+/data/genomics-dataset/
+/materials/
+/recheck/

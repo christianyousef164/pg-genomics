@@ -1,0 +1,112 @@
+\set ON_ERROR_STOP on
+\timing on
+Timing is on.
+SET jit = off;
+SET
+Time: 0.173 ms
+-- Test the comparison operators.
+SELECT
+    '1:10-20'::genomic_region < '1:15-25'::genomic_region AS less,
+    '1:10-20'::genomic_region <= '1:10-20'::genomic_region AS less_equal,
+    '2:10-20'::genomic_region > '1:10-20'::genomic_region AS greater,
+    '1:10-20'::genomic_region >= '1:10-20'::genomic_region AS greater_equal;
+ less | less_equal | greater | greater_equal 
+------+------------+---------+---------------
+ t    | t          | t       | t
+(1 row)
+
+Time: 0.459 ms
+-- Generate 90,000 synthetic genomic regions.
+CREATE TEMP TABLE bonus_regions (
+    r genomic_region
+);
+CREATE TABLE
+Time: 1.557 ms
+INSERT INTO bonus_regions
+SELECT format('%s:%s-%s', c, p, p + 49)::genomic_region
+FROM generate_series(1, 3) AS c
+CROSS JOIN generate_series(1, 30000) AS p;
+INSERT 0 90000
+Time: 34.501 ms
+ANALYZE bonus_regions;
+ANALYZE
+Time: 9.722 ms
+\echo '=== WITHOUT INDEX ==='
+=== WITHOUT INDEX ===
+EXPLAIN (ANALYZE, BUFFERS)
+SELECT r
+FROM bonus_regions
+WHERE r = '2:12345-12394'::genomic_region;
+                                                QUERY PLAN                                                 
+-----------------------------------------------------------------------------------------------------------
+ Seq Scan on bonus_regions  (cost=0.00..1612.00 rows=1 width=12) (actual time=1.164..2.486 rows=1 loops=1)
+   Filter: (r = '2:12345-12394'::genomic_region)
+   Rows Removed by Filter: 89999
+   Buffers: local hit=487
+ Planning:
+   Buffers: shared hit=5
+ Planning Time: 0.050 ms
+ Execution Time: 2.550 ms
+(8 rows)
+
+Time: 2.906 ms
+\echo '=== CREATE BTREE INDEX ==='
+=== CREATE BTREE INDEX ===
+CREATE INDEX bonus_region_idx
+ON bonus_regions USING btree (r);
+CREATE INDEX
+Time: 10.510 ms
+ANALYZE bonus_regions;
+ANALYZE
+Time: 6.986 ms
+\echo '=== WITH INDEX ==='
+=== WITH INDEX ===
+EXPLAIN (ANALYZE, BUFFERS)
+SELECT r
+FROM bonus_regions
+WHERE r = '2:12345-12394'::genomic_region;
+                                                              QUERY PLAN                                                              
+--------------------------------------------------------------------------------------------------------------------------------------
+ Index Only Scan using bonus_region_idx on bonus_regions  (cost=0.42..8.44 rows=1 width=12) (actual time=0.014..0.014 rows=1 loops=1)
+   Index Cond: (r = '2:12345-12394'::genomic_region)
+   Heap Fetches: 1
+   Buffers: local hit=1 read=3
+ Planning:
+   Buffers: shared hit=10, local read=1
+ Planning Time: 0.102 ms
+ Execution Time: 0.023 ms
+(8 rows)
+
+Time: 0.268 ms
+\echo '=== RESULT ==='
+=== RESULT ===
+SELECT r
+FROM bonus_regions
+WHERE r = '2:12345-12394'::genomic_region;
+       r       
+---------------
+ 2:12345-12394
+(1 row)
+
+Time: 0.087 ms
+\echo '=== COORDINATE RANGE SEARCH ==='
+=== COORDINATE RANGE SEARCH ===
+EXPLAIN (ANALYZE, BUFFERS)
+SELECT r
+FROM bonus_regions
+WHERE r >= '2:12345-12394'::genomic_region
+  AND r < '2:12355-12404'::genomic_region
+ORDER BY r;
+                                                              QUERY PLAN                                                               
+---------------------------------------------------------------------------------------------------------------------------------------
+ Index Only Scan using bonus_region_idx on bonus_regions  (cost=0.42..8.44 rows=1 width=12) (actual time=0.002..0.003 rows=10 loops=1)
+   Index Cond: ((r >= '2:12345-12394'::genomic_region) AND (r < '2:12355-12404'::genomic_region))
+   Heap Fetches: 10
+   Buffers: local hit=4
+ Planning:
+   Buffers: shared hit=6
+ Planning Time: 0.026 ms
+ Execution Time: 0.007 ms
+(8 rows)
+
+Time: 0.152 ms

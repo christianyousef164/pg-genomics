@@ -1,0 +1,4 @@
+comment = 'INFO-H417 Population Genomics practice extension'
+default_version = '0.1'
+module_pathname = '$libdir/genomics'
+relocatable = true
