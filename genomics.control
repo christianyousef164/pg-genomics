@@ -1,4 +1,4 @@
-comment = 'INFO-H417 Population Genomics practice extension'
+comment = 'Genomic data types, compression, aggregates and indexing'
 default_version = '0.1'
 module_pathname = '$libdir/genomics'
 relocatable = true
